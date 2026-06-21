@@ -516,17 +516,19 @@ export default function App() {
   return (
     <div className="flex flex-col min-h-screen">
       {/* 2. Top Coordinator warning database status banner */}
-      <div className="bg-slate-900 text-slate-300 px-4 py-2 text-[10px] md:text-xs text-center border-b border-slate-800 flex flex-wrap items-center justify-center gap-1.5 focus:outline-none">
-        <Database className={`w-3.5 h-3.5 ${dbMode === 'supabase' ? 'text-green-400' : 'text-amber-400 animate-pulse'}`} />
-        <span className="font-extrabold font-mono text-white">Status Database:</span>
-        <span className="font-medium mr-1.5">{dbStatusMsg}</span>
-        <button 
-          onClick={handleDbModeToggle}
-          className="bg-slate-800 hover:bg-slate-700 text-white font-extrabold px-3 py-1 rounded border border-slate-700 transition"
-        >
-          {dbMode === 'supabase' ? 'Buka Sandbox Lokal' : 'Aktifkan Supabase'}
-        </button>
-      </div>
+      {loggedInUser === 'admin' && (
+        <div className="bg-slate-900 text-slate-300 px-4 py-2 text-[10px] md:text-xs text-center border-b border-slate-800 flex flex-wrap items-center justify-center gap-1.5 focus:outline-none">
+          <Database className={`w-3.5 h-3.5 ${dbMode === 'supabase' ? 'text-green-400' : 'text-amber-400 animate-pulse'}`} />
+          <span className="font-extrabold font-mono text-white">Status Database:</span>
+          <span className="font-medium mr-1.5">{dbStatusMsg}</span>
+          <button 
+            onClick={handleDbModeToggle}
+            className="bg-slate-800 hover:bg-slate-700 text-white font-extrabold px-3 py-1 rounded border border-slate-700 transition"
+          >
+            {dbMode === 'supabase' ? 'Buka Sandbox Lokal' : 'Aktifkan Supabase'}
+          </button>
+        </div>
+      )}
 
       {/* 3. Global course navigation top header */}
       <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-40">

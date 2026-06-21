@@ -494,9 +494,10 @@ export default function MahasiswaPortal({
                 </div>
                 
                 {/* Specific descriptions */}
-                <div className="text-xs text-slate-700 bg-blue-50/30 p-4 rounded-2xl border border-blue-100/50 leading-relaxed font-medium">
-                  {hasTask.deskripsi}
-                </div>
+                <div 
+                  className="text-xs text-slate-700 bg-blue-50/30 p-4 rounded-2xl border border-blue-100/50 leading-relaxed font-semibold prose max-w-none"
+                  dangerouslySetInnerHTML={{ __html: hasTask.deskripsi }}
+                />
 
                 {/* Submissions form card block inside work canvas */}
                 <div className="mt-4">

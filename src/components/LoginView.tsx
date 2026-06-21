@@ -113,7 +113,7 @@ export default function LoginView({
           <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-600"></div>
           <Megaphone className="w-5 h-5 text-blue-600 shrink-0 mt-0.5 animate-bounce" />
           <div className="space-y-1">
-            <h4 className="text-xs font-bold text-blue-900 leading-none">Pengumuman Akademik</h4>
+            <h4 className="text-xs font-bold text-blue-900 leading-none">Pengumuman</h4>
             <p className="text-[11px] text-blue-700 leading-relaxed font-semibold whitespace-pre-wrap">{announcement.konten}</p>
           </div>
         </div>
@@ -129,10 +129,10 @@ export default function LoginView({
           </div>
           <div>
             <h1 className="text-lg md:text-xl font-extrabold text-slate-900 tracking-tight">
-              Metopel Transportasi
+              MK-METOPEL
             </h1>
             <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest mt-0.5 font-mono">
-              S1 Perencanaan Transportasi &bull; UNIMAR AMNI
+              S1 Transportasi &bull; UNIMAR AMNI
             </p>
           </div>
         </div>
@@ -282,7 +282,7 @@ export default function LoginView({
             </button>
 
             <p className="text-center text-xs text-slate-400 mt-4">
-              Pengguna baru? <button type="button" onClick={() => setIsRegistering(true)} className="text-blue-600 font-bold hover:underline">Daftar Student Roster</button>
+              Pengguna baru? <button type="button" onClick={() => setIsRegistering(true)} className="text-blue-600 font-bold hover:underline">Daftar</button>
             </p>
           </form>
         )}

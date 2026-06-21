@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import RichTextEditor from './RichTextEditor';
 import { Mahasiswa, Materi, Soal, Nilai, Tugas, Konsultasi, Pengumuman } from '../types';
 import { 
   Users, 
@@ -470,13 +471,10 @@ export default function DosenTabs({
 
               <div>
                 <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Konten Panduan Akademik</label>
-                <textarea 
-                  rows={6}
-                  required
-                  placeholder="Masukkan pedoman teori disini (Gunakan tag <p> atau <li> sederhana)..."
+                <RichTextEditor 
                   value={materialKonten}
-                  onChange={(e) => setMaterialKonten(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl p-2 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white leading-relaxed"
+                  onChange={setMaterialKonten}
+                  placeholder="Masukkan pedoman teori disini..."
                 />
               </div>
 
@@ -584,13 +582,10 @@ export default function DosenTabs({
 
               <div>
                 <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Petunjuk Pengisian / Deskripsi Soal</label>
-                <textarea 
-                  rows={5}
-                  required
-                  placeholder="Tuliskan petunjuk operasional pengisian dan target esai di sini..."
+                <RichTextEditor 
                   value={soalDeskripsi}
-                  onChange={(e) => setSoalDeskripsi(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white leading-relaxed"
+                  onChange={setSoalDeskripsi}
+                  placeholder="Tuliskan petunjuk operasional pengisian dan target esai di sini..."
                 />
               </div>
 
@@ -619,7 +614,10 @@ export default function DosenTabs({
                       </span>
                       <h4 className="text-xs font-extrabold text-gray-800">{q.judul}</h4>
                     </div>
-                    <p className="text-[11px] text-gray-500 mt-2 whitespace-pre-wrap font-medium">{q.deskripsi}</p>
+                    <div 
+                      className="text-[11px] text-gray-600 mt-2 font-medium prose max-w-none"
+                      dangerouslySetInnerHTML={{ __html: q.deskripsi }}
+                    />
                   </div>
 
                   <div className="flex gap-2 text-xs ml-4">
