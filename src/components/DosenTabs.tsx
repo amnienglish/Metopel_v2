@@ -143,7 +143,19 @@ export default function DosenTabs({
   // Handle addition of Syllabus Material
   async function submitMaterial(e: React.FormEvent) {
     e.preventDefault();
-    if (!materialKonten.trim()) return alert("Konten materi tidak boleh kosong!");
+    if (!materialPtm || materialPtm < 1 || materialPtm > 16) {
+      return alert("Pertemuan Ke- harus diisi di antara 1 dan 16!");
+    }
+    if (!materialFase || !materialFase.trim()) {
+      return alert("Fase / Kategori tidak boleh kosong!");
+    }
+    if (!materialJudul || !materialJudul.trim()) {
+      return alert("Judul Topik tidak boleh kosong!");
+    }
+    const cleanKonten = materialKonten.replace(/<[^>]*>?/gm, '').trim();
+    if (!cleanKonten && !materialKonten.includes('<img') && !materialKonten.includes('<iframe')) {
+      return alert("Konten panduan akademik tidak boleh kosong!");
+    }
     try {
       await onAddMaterial({
         id: materialId || undefined,
@@ -166,6 +178,16 @@ export default function DosenTabs({
   // Handle Question task
   async function submitQuestion(e: React.FormEvent) {
     e.preventDefault();
+    if (!soalPtm || soalPtm < 1 || soalPtm > 16) {
+      return alert("Target Pertemuan Ke- harus diisi di antara 1 dan 16!");
+    }
+    if (!soalJudul || !soalJudul.trim()) {
+      return alert("Judul Tugas tidak boleh kosong!");
+    }
+    const cleanDeskripsi = soalDeskripsi.replace(/<[^>]*>?/gm, '').trim();
+    if (!cleanDeskripsi && !soalDeskripsi.includes('<img') && !soalDeskripsi.includes('<iframe')) {
+      return alert("Petunjuk Pengisian / Deskripsi Soal tidak boleh kosong!");
+    }
     try {
       await onAddQuestion({
         id: soalId || undefined,
@@ -427,7 +449,6 @@ export default function DosenTabs({
                     type="number" 
                     min={1} 
                     max={16}
-                    required
                     value={materialPtm}
                     onChange={(e) => setMaterialPtm(Number(e.target.value))}
                     className="w-full border border-gray-200 rounded-xl p-2 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white font-bold"
@@ -437,7 +458,6 @@ export default function DosenTabs({
                   <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Fase / Kategori</label>
                   <input 
                     type="text" 
-                    required
                     placeholder="Fase 1: Kualitatif"
                     value={materialFase}
                     onChange={(e) => setMaterialFase(e.target.value)}
@@ -450,7 +470,6 @@ export default function DosenTabs({
                 <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Judul Topik</label>
                 <input 
                   type="text" 
-                  required
                   placeholder="Model Evaluasi Volume Simpang..."
                   value={materialJudul}
                   onChange={(e) => setMaterialJudul(e.target.value)}
@@ -561,7 +580,6 @@ export default function DosenTabs({
                   type="number" 
                   min={1} 
                   max={16}
-                  required
                   value={soalPtm}
                   onChange={(e) => setSoalPtm(Number(e.target.value))}
                   className="w-full border border-gray-200 rounded-xl p-2 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white font-bold"
@@ -572,7 +590,6 @@ export default function DosenTabs({
                 <label className="block text-[10px] uppercase font-bold text-gray-400 mb-1">Judul Tugas</label>
                 <input 
                   type="text" 
-                  required
                   placeholder="Contoh: Menulis Bab II Tinjauan Pustaka"
                   value={soalJudul}
                   onChange={(e) => setSoalJudul(e.target.value)}

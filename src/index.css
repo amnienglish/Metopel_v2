@@ -54,4 +54,57 @@
   animation: gradient-bg 8s ease infinite;
 }
 
+/* Rich text prose styling */
+.prose ul, .rich-text-editor-canvas ul, [contenteditable] ul {
+  list-style-type: disc !important;
+  list-style-position: outside !important;
+  padding-left: 1.5rem !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+}
+.prose ol, .rich-text-editor-canvas ol, [contenteditable] ol {
+  list-style-type: decimal !important;
+  list-style-position: outside !important;
+  padding-left: 1.5rem !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+}
+.prose li, .rich-text-editor-canvas li, [contenteditable] li {
+  margin-top: 0.25rem !important;
+  margin-bottom: 0.25rem !important;
+  display: list-item !important;
+  list-style: inherit !important;
+}
+.prose h2, .rich-text-editor-canvas h2, [contenteditable] h2 {
+  font-size: 1.25rem !important;
+  font-weight: 800 !important;
+  color: #0f172a !important;
+  margin-top: 1rem !important;
+  margin-bottom: 0.5rem !important;
+}
+.prose h3, .rich-text-editor-canvas h3, [contenteditable] h3 {
+  font-size: 1.1rem !important;
+  font-weight: 700 !important;
+  color: #1e293b !important;
+  margin-top: 0.75rem !important;
+  margin-bottom: 0.35rem !important;
+}
+.prose p, .rich-text-editor-canvas p, [contenteditable] p {
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.5rem !important;
+}
+.prose strong, .rich-text-editor-canvas strong, [contenteditable] strong {
+  font-weight: 700 !important;
+}
+.prose a, .rich-text-editor-canvas a, [contenteditable] a {
+  color: #2563eb !important;
+  text-decoration: underline !important;
+}
+.prose img, .rich-text-editor-canvas img, [contenteditable] img {
+  max-width: 100% !important;
+  border-radius: 0.75rem !important;
+  margin: 0.75rem 0 !important;
+}
+
+
 

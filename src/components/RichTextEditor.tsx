@@ -36,7 +36,9 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         isLocalUpdate.current = false;
         return;
       }
-      editorRef.current.innerHTML = value || '';
+      if (editorRef.current.innerHTML !== (value || '')) {
+        editorRef.current.innerHTML = value || '';
+      }
     }
   }, [value]);
 
@@ -78,34 +80,37 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
   };
 
   return (
-    <div className="border border-slate-200 rounded-2xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/25 focus-within:border-emerald-600 transition-all bg-white shadow-3xs">
+    <div className="border border-slate-200 rounded-2xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/25 focus-within:border-emerald-600 transition-all bg-white shadow-3xs relative">
       {/* Visual Editor Toolbar */}
       <div className="bg-slate-50 border-b border-slate-200 p-2 sm:p-2.5 flex flex-wrap gap-1.5 items-center select-none sticky top-0 z-10">
         
         {/* Font Formats */}
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('bold')}
           title="Tebal (Bold)"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <Bold className="w-4 h-4" />
         </button>
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('italic')}
           title="Miring (Italic)"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <Italic className="w-4 h-4" />
         </button>
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('underline')}
           title="Garis Bawah (Underline)"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <Underline className="w-4 h-4" />
         </button>
@@ -115,27 +120,30 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         {/* Headers and Blocks */}
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('formatBlock', '<h2>')}
           title="Heading Besar (H2)"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <Heading1 className="w-4 h-4" />
         </button>
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('formatBlock', '<h3>')}
           title="Heading Kecil (H3)"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <Heading2 className="w-4 h-4" />
         </button>
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('formatBlock', '<p>')}
           title="Paragraf Biasa"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <Type className="w-4 h-4" />
         </button>
@@ -145,18 +153,20 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         {/* Lists */}
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('insertUnorderedList')}
           title="Bullet List"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <List className="w-4 h-4" />
         </button>
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => executeCommand('insertOrderedList')}
           title="Numbered List"
-          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-250/60 active:scale-95 transition cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <ListOrdered className="w-4 h-4" />
         </button>
@@ -166,6 +176,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         {/* Link and Image Embeds */}
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={promptLink}
           title="Tambah Link"
           className="p-1.5 rounded-lg text-slate-700 hover:text-blue-600 hover:bg-blue-50 active:scale-95 transition cursor-pointer"
@@ -175,6 +186,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={promptImage}
           title="Tambah Gambar"
           className="p-1.5 rounded-lg text-slate-700 hover:text-emerald-600 hover:bg-emerald-50 active:scale-95 transition cursor-pointer"
@@ -186,6 +198,7 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
 
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={clearFormatting}
           title="Hapus Format"
           className="p-1.5 rounded-lg text-slate-500 hover:text-red-500 hover:bg-red-50 active:scale-95 transition ml-auto cursor-pointer"
@@ -200,12 +213,12 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
         ref={editorRef}
         contentEditable
         onInput={handleInput}
-        className="p-4 min-h-[180px] max-h-[350px] overflow-y-auto text-xs sm:text-sm text-slate-800 leading-relaxed font-semibold focus:outline-none prose max-w-none bg-white font-sans scrollbar-clean pr-2"
+        className="rich-text-editor-canvas p-4 min-h-[180px] max-h-[350px] overflow-y-auto text-xs sm:text-sm text-slate-800 leading-relaxed font-normal focus:outline-none prose max-w-none bg-white font-sans scrollbar-clean pr-2"
         style={{ minHeight: '180px' }}
       />
       
       {!value && placeholder && (
-        <div className="absolute bottom-3 left-4 text-xs font-semibold text-slate-400 pointer-events-none select-none">
+        <div className="absolute top-[52px] left-[17px] text-xs font-normal text-slate-400 pointer-events-none select-none">
           {placeholder}
         </div>
       )}
