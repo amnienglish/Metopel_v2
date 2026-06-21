@@ -1,0 +1,6 @@
+{
+  "name": "LMS Metodologi Penelitian Transportasi",
+  "description": "Learning Management System for Transportation Research Methodology with student progress tracking, AI assistance, and chronological paragraph answer exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
