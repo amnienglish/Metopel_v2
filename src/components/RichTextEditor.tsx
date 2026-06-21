@@ -16,7 +16,11 @@ import {
   Image, 
   Link, 
   Trash2, 
-  Code
+  Code,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify
 } from 'lucide-react';
 
 interface RichTextEditorProps {
@@ -169,6 +173,49 @@ export default function RichTextEditor({ value, onChange, placeholder }: RichTex
           className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
         >
           <ListOrdered className="w-4 h-4" />
+        </button>
+
+        <div className="h-4 w-[1px] bg-slate-350/50 mx-1" />
+
+        {/* Alignment */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCommand('justifyLeft')}
+          title="Rata Kiri (Align Left)"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
+        >
+          <AlignLeft className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCommand('justifyCenter')}
+          title="Rata Tengah (Align Center)"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
+        >
+          <AlignCenter className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCommand('justifyRight')}
+          title="Rata Kanan (Align Right)"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
+        >
+          <AlignRight className="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => executeCommand('justifyFull')}
+          title="Rata Kiri Kanan (Justify)"
+          className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 hover:bg-slate-200 active:scale-95 transition cursor-pointer"
+        >
+          <AlignJustify className="w-4 h-4" />
         </button>
 
         <div className="h-4 w-[1px] bg-slate-350/50 mx-1" />
