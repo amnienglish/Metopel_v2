@@ -667,6 +667,7 @@ export default function App() {
                 onReplyConsultation={handleReplyConsultation}
                 onSaveAnnouncement={handleSaveAnnouncement}
                 onImportStudents={handleImportStudents}
+                dbMode={dbMode}
               />
             )}
           </div>
@@ -683,6 +684,7 @@ export default function App() {
             onEditSubmission={handleEditSubmission}
             onAddConsultation={handleAddConsultation}
             onUpdateProfile={handleUpdateProfile}
+            dbMode={dbMode}
           />
         )}
       </main>

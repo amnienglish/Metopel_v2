@@ -39,6 +39,7 @@ interface MahasiswaPortalProps {
   onEditSubmission: (tugasId: string, answer: string, fileUrl: string | null) => Promise<void>;
   onAddConsultation: (question: string) => Promise<void>;
   onUpdateProfile: (nama: string, email: string, password?: string) => Promise<void>;
+  dbMode?: 'supabase' | 'local';
 }
 
 export default function MahasiswaPortal({
@@ -51,7 +52,8 @@ export default function MahasiswaPortal({
   onAddSubmission,
   onEditSubmission,
   onAddConsultation,
-  onUpdateProfile
+  onUpdateProfile,
+  dbMode
 }: MahasiswaPortalProps) {
 
   // Selected navigation: PTM number (e.g. 1-16) or 'draft' or 'consult' or 'profile'
@@ -760,6 +762,16 @@ export default function MahasiswaPortal({
                 LMS Terpadu
               </span>
             </div>
+
+            {dbMode === 'local' && (
+              <div className="mx-4 mt-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-[10px] leading-relaxed flex items-start gap-2 shadow-3xs shrink-0">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                <div>
+                  <strong className="font-extrabold block">💡 Mode Sandbox Aktif (Offline):</strong>
+                  Saluran bimbingan Anda saat ini berjalan pada penyimpanan lokal peramban. Agar pertanyaan bimbingan proposal Anda dapat dibaca dan dijawab langsung oleh dosen di perangkat terpisah, pastikan <strong>database Supabase terhubung</strong> & aktif pada status koordinasi di halaman dosen!
+                </div>
+              </div>
+            )}
 
             {/* Body contents */}
             <div className="flex-1 overflow-y-auto p-4 bg-slate-50/40 space-y-4 scrollbar-clean">
