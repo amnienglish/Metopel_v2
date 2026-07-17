@@ -75,17 +75,24 @@ export default function MahasiswaPortal({
   const [isSendingConsult, setIsSendingConsult] = useState(false);
 
   // Profile management states
-  const [profileName, setProfileName] = useState(currentStudent.nama);
-  const [profileEmail, setProfileEmail] = useState(currentStudent.email || '');
+  const [profileName, setProfileName] = useState(currentStudent?.nama || '');
+  const [profileEmail, setProfileEmail] = useState(currentStudent?.email || '');
   const [profilePassword, setProfilePassword] = useState('');
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  React.useEffect(() => {
+    if (currentStudent) {
+      setProfileName(currentStudent.nama || '');
+      setProfileEmail(currentStudent.email || '');
+    }
+  }, [currentStudent]);
 
   // Sorted list of meetings
   const sortedMaterials = [...materials].sort((a, b) => a.ptm - b.ptm);
 
   // Student specific filtering
-  const mySubmissions = submissions.filter(s => s.nim === currentStudent.nim);
-  const myGrades = grades.filter(g => g.nim === currentStudent.nim);
+  const mySubmissions = submissions.filter(s => s && currentStudent && s.nim === currentStudent.nim);
+  const myGrades = grades.filter(g => g && currentStudent && g.nim === currentStudent.nim);
 
   // Calculate statistics
   const totalSyllabusCount = questions.length;
@@ -377,7 +384,7 @@ export default function MahasiswaPortal({
                   <MessageCircle className="w-4 h-4 shrink-0" />
                   <span className="text-xs font-bold truncate">Konsultasi Dosen</span>
                 </div>
-                {conversations.filter(c => c.nim === currentStudent.nim && c.status === 'Dijawab').length > 0 && (
+                {conversations && currentStudent && conversations.filter(c => c && c.nim && String(c.nim).trim() === String(currentStudent.nim).trim() && c.status === 'Dijawab').length > 0 && (
                   <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
                 )}
               </button>
@@ -748,7 +755,7 @@ export default function MahasiswaPortal({
 
         {/* CONDITION 3: INTEGRATED CONSULTATION MESSAGING PAGE VIEW */}
         {currentTab === 'consult' && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 flex flex-col h-[650px] overflow-hidden animate-fade-in">
+          <div className="bg-white rounded-2xl border border-slate-200/80 flex flex-col h-[calc(100vh-280px)] min-h-[500px] max-h-[720px] overflow-hidden animate-fade-in">
             {/* Header chat room */}
             <div className="p-4 bg-slate-50 border-b border-slate-100 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2.5">
@@ -775,14 +782,14 @@ export default function MahasiswaPortal({
 
             {/* Body contents */}
             <div className="flex-1 overflow-y-auto p-4 bg-slate-50/40 space-y-4 scrollbar-clean">
-              {conversations.filter(c => c.nim === currentStudent.nim).length === 0 ? (
+              {!conversations || !currentStudent || conversations.filter(c => c && c.nim && String(c.nim).trim() === String(currentStudent.nim).trim()).length === 0 ? (
                 <div className="text-center py-24 text-slate-400 space-y-2">
                   <MessageCircle className="w-12 h-12 text-slate-200 mx-auto" />
                   <p className="text-xs font-black text-slate-600">Belum ada percakapan konsultasi.</p>
                   <p className="text-[11px] max-w-xs mx-auto text-slate-400">Ajukan pertanyaan pertama Anda tentang metodologi penelitian dengan formulir di bawah!</p>
                 </div>
               ) : (
-                conversations.filter(c => c.nim === currentStudent.nim).map((item, idx) => (
+                conversations.filter(c => c && c.nim && currentStudent && String(c.nim).trim() === String(currentStudent.nim).trim()).map((item, idx) => (
                   <div key={item.id || `con-box-${idx}`} className="space-y-1.5 animate-fade-in text-xs">
                     {/* Student msg side bubble */}
                     <div className="flex justify-end">

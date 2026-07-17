@@ -25,7 +25,8 @@ import {
   MessageCircle,
   AlertCircle,
   Search,
-  Check
+  Check,
+  ChevronLeft
 } from 'lucide-react';
 
 interface DosenTabsProps {
@@ -46,6 +47,7 @@ interface DosenTabsProps {
   onAddGrade: (nim: string, ptm: number, score: number, feedback: string) => Promise<void>;
   onDeleteGrade: (id: string) => Promise<void>;
   onReplyConsultation: (id: string, response: string) => Promise<void>;
+  onLecturerAddConsultation?: (nim: string, text: string) => Promise<void>;
   onSaveAnnouncement: (konten: string, isActive: boolean) => Promise<void>;
   onImportStudents: (csvRows: string) => Promise<void>;
   dbMode?: 'supabase' | 'local';
@@ -69,6 +71,7 @@ export default function DosenTabs({
   onAddGrade,
   onDeleteGrade,
   onReplyConsultation,
+  onLecturerAddConsultation,
   onSaveAnnouncement,
   onImportStudents,
   dbMode
@@ -126,6 +129,12 @@ export default function DosenTabs({
       setBulletinActive(announcement.is_active);
     }
   }, [announcement]);
+
+  // Reset reply states when active chat student changes
+  React.useEffect(() => {
+    setReplyId(null);
+    setReplyText('');
+  }, [activeChatNim]);
 
   // Handle addition of student
   async function submitStudent(e: React.FormEvent) {
@@ -400,7 +409,7 @@ export default function DosenTabs({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {students.filter(s => s.nama.toLowerCase().includes(mhsSearch.toLowerCase()) || s.nim.includes(mhsSearch)).map((s) => (
+                  {students.filter(s => s.nama.toLowerCase().includes(mhsSearch.toLowerCase()) || String(s.nim).includes(mhsSearch)).map((s) => (
                     <tr key={s.nim} className="hover:bg-gray-50/50 transition">
                       <td className="px-4 py-3 font-mono font-bold text-gray-800">{s.nim}</td>
                       <td className="px-4 py-3 font-semibold">{s.nama}</td>
@@ -766,7 +775,7 @@ export default function DosenTabs({
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {grades.map((g) => {
-                    const matchedStudent = students.find(s => s.nim === g.nim);
+                    const matchedStudent = students.find(s => String(s.nim).trim() === String(g.nim).trim());
                     return (
                       <tr key={g.id} className="hover:bg-gray-50/40 transition">
                         <td className="px-4 py-3 font-mono font-bold text-gray-800">{g.nim}</td>
@@ -802,10 +811,27 @@ export default function DosenTabs({
 
       {/* Tab Panel 5: Consultations / Messages (QnA) */}
       {activeDosenTab === 'qna' && (() => {
+        // Find if there are orphan conversations (conversations with NIM not present in students list)
+        const activeStudentNims = new Set(students.map(s => s && s.nim ? String(s.nim).trim() : '').filter(Boolean));
+        const uniqueNimsInConsultations = Array.from(new Set(conversations.map(c => c && c.nim ? String(c.nim).trim() : '').filter(Boolean)));
+        const orphanNims = uniqueNimsInConsultations.filter(nim => nim && !activeStudentNims.has(nim));
+
+        const consolidatedStudents = [
+          ...students.filter(s => s && s.nim),
+          ...orphanNims.map(nim => ({
+            id: `orphan-${nim}`,
+            nim: nim,
+            test: true,
+            nama: `Mahasiswa No-Roster (NIM: ${nim})`,
+            email: `nim-${nim}@mhs.ac.id`,
+            password: '123'
+          }))
+        ];
+
         // Group and sort students for the chat list
-        const studentChats = students.map(student => {
-          const studentMessages = conversations.filter(c => c.nim === student.nim);
-          const pendingCount = studentMessages.filter(c => c.status === 'Menunggu').length;
+        const studentChats = consolidatedStudents.map(student => {
+          const studentMessages = conversations.filter(c => c && c.nim && student && student.nim && String(c.nim).trim() === String(student.nim).trim());
+          const pendingCount = studentMessages.filter(c => c && c.status === 'Menunggu').length;
           
           let latestTime = 0;
           let latestText = '';
@@ -816,8 +842,8 @@ export default function DosenTabs({
               return tB - tA;
             });
             const latest = sortedMsgs[0];
-            latestTime = latest.created_at ? new Date(latest.created_at).getTime() : 0;
-            latestText = latest.pertanyaan || '';
+            latestTime = latest && latest.created_at ? new Date(latest.created_at).getTime() : 0;
+            latestText = latest && latest.pertanyaan ? latest.pertanyaan : '';
           }
           
           return {
@@ -828,9 +854,12 @@ export default function DosenTabs({
             latestText
           };
         }).filter(chat => {
+          if (!chat || !chat.student) return false;
+          const studentNama = chat.student.nama || '';
+          const studentNim = chat.student.nim || '';
           const matchSearch = 
-            chat.student.nama.toLowerCase().includes(chatSearchQuery.toLowerCase()) ||
-            chat.student.nim.includes(chatSearchQuery);
+            studentNama.toLowerCase().includes(chatSearchQuery.toLowerCase()) ||
+            String(studentNim).includes(chatSearchQuery);
             
           if (!matchSearch) return false;
           
@@ -842,6 +871,7 @@ export default function DosenTabs({
           }
           return true; // 'all' filter
         }).sort((a, b) => {
+          if (!a || !b) return 0;
           // Priority 1: Has pending count (more pending at the top)
           if (a.pendingCount !== b.pendingCount) {
             return b.pendingCount - a.pendingCount;
@@ -855,15 +885,18 @@ export default function DosenTabs({
             return b.latestTime - a.latestTime;
           }
           // Default: Name alignment
-          return a.student.nama.localeCompare(b.student.nama);
+          const nameA = a.student.nama || '';
+          const nameB = b.student.nama || '';
+          return nameA.localeCompare(nameB);
         });
 
-        const activeChat = studentChats.find(c => c.student.nim === activeChatNim) || (activeChatNim ? null : studentChats[0]);
+        const activeChat = activeChatNim ? studentChats.find(c => c && c.student && c.student.nim && String(c.student.nim).trim() === String(activeChatNim).trim()) || null : null;
         const currentActiveNim = activeChat ? activeChat.student.nim : null;
 
         // Colors preset generator for avatars based on name letters
         const getAvatarBg = (name: string) => {
-          const char = name.charCodeAt(0) || 0;
+          const safeName = name || 'M';
+          const char = safeName.charCodeAt(0) || 0;
           const colors = [
             'bg-slate-500', 'bg-blue-600', 'bg-emerald-600', 'bg-indigo-600', 
             'bg-amber-600', 'bg-red-600', 'bg-teal-600', 'bg-indigo-500', 'bg-purple-600'
@@ -922,10 +955,10 @@ export default function DosenTabs({
             )}
 
             {/* Main messenger container with double column */}
-            <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl border border-slate-200/80 h-[600px] overflow-hidden shadow-3xs">
+            <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl border border-slate-200/80 h-[calc(100vh-280px)] min-h-[500px] max-h-[720px] overflow-hidden shadow-3xs">
               
               {/* LEFT SIDEBAR: Student List (NIM & Name chat threads) */}
-              <div className="md:col-span-4 border-r border-slate-200 flex flex-col h-full bg-slate-50/50">
+              <div className={`${activeChat ? 'hidden md:flex' : 'flex'} md:col-span-4 border-r border-slate-200 flex flex-col h-full bg-slate-50/50`}>
                 {/* Search header inside sidebar */}
                 <div className="p-3 border-b border-slate-200 bg-white shrink-0">
                   <div className="relative">
@@ -950,9 +983,10 @@ export default function DosenTabs({
                     </div>
                   ) : (
                     studentChats.map((chat) => {
-                      const isActive = chat.student.nim === currentActiveNim;
+                      const isActive = chat.student && chat.student.nim && String(chat.student.nim).trim() === String(currentActiveNim).trim();
                       const hasMessages = chat.messages.length > 0;
-                      const initials = chat.student.nama.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
+                      const safeName = chat.student.nama || 'Mahasiswa';
+                      const initials = safeName.split(' ').filter(Boolean).map(n => n[0] || 'M').slice(0, 2).join('').toUpperCase();
                       
                       return (
                         <button
@@ -965,14 +999,14 @@ export default function DosenTabs({
                           className={`w-full p-3.5 text-left flex items-start gap-3 transition-colors ${isActive ? 'bg-emerald-50 border-r-4 border-emerald-600' : 'bg-white hover:bg-slate-50'}`}
                         >
                           {/* Student Avatar */}
-                          <div className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-white font-extrabold text-[11px] ${getAvatarBg(chat.student.nama)}`}>
+                          <div className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-white font-extrabold text-[11px] ${getAvatarBg(safeName)}`}>
                             {initials}
                           </div>
 
                           {/* Student Details */}
                           <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-baseline mb-0.5">
-                              <h4 className="font-black text-slate-800 text-xs truncate uppercase">{chat.student.nama}</h4>
+                              <h4 className="font-black text-slate-800 text-xs truncate uppercase">{safeName}</h4>
                               <span className="text-[9px] text-slate-400 font-bold font-mono shrink-0">{chat.student.nim}</span>
                             </div>
 
@@ -1004,7 +1038,7 @@ export default function DosenTabs({
               </div>
 
               {/* RIGHT SPLASH / CHAT AREA: Message Thread with WhatsApp UI */}
-              <div className="md:col-span-8 flex flex-col h-full bg-[#f8f9fa] relative">
+              <div className={`${activeChat ? 'flex' : 'hidden md:flex'} md:col-span-8 flex flex-col h-full bg-[#f8f9fa] relative`}>
                 
                 {!activeChat ? (
                   // Splash background (no active student selected)
@@ -1026,11 +1060,22 @@ export default function DosenTabs({
                     {/* Active student top header bar */}
                     <div className="p-3.5 bg-white border-b border-slate-200 flex justify-between items-center shrink-0">
                       <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-[10px] ${getAvatarBg(activeChat.student.nama)}`}>
-                          {activeChat.student.nama.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase()}
+                        {/* Mobile back button */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveChatNim(null);
+                          }}
+                          className="md:hidden flex items-center justify-center p-1.5 -ml-1 text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-250 rounded-lg cursor-pointer mr-0.5"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white font-black text-[10px] ${getAvatarBg(activeChat.student.nama || 'Mahasiswa')}`}>
+                          {(activeChat.student.nama || 'Mahasiswa').split(' ').filter(Boolean).map(n => n[0] || 'M').slice(0, 2).join('').toUpperCase()}
                         </div>
                         <div>
-                          <h4 className="font-extrabold text-slate-800 text-xs uppercase leading-tight">{activeChat.student.nama}</h4>
+                          <h4 className="font-extrabold text-slate-800 text-xs uppercase leading-tight">{activeChat.student.nama || 'Mahasiswa'}</h4>
                           <p className="text-[10px] text-slate-400 font-bold mt-0.5">
                             NIM: <span className="font-mono text-indigo-700 font-extrabold">{activeChat.student.nim}</span> &bull; {activeChat.student.email || 'Email tidak tercantum'}
                           </p>
@@ -1061,39 +1106,41 @@ export default function DosenTabs({
                             <div key={msg.id || `msg-${index}`} className="space-y-2 animate-fade-in">
                               
                               {/* Left Bubble (Student Question) */}
-                              <div className="flex justify-start items-start gap-1.5">
-                                <div className="bg-white p-3.5 rounded-2xl rounded-tl-xs shadow-3xs max-w-[85%] border border-slate-200/50 text-xs">
-                                  <div className="flex justify-between items-center gap-4 mb-1 text-[8px] font-bold text-indigo-600 font-mono tracking-wider uppercase">
-                                    <span>Kendala Mahasiswa</span>
-                                    {msg.created_at && (
-                                      <span className="text-gray-400">
-                                        {new Date(msg.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                                      </span>
+                              {msg.pertanyaan !== "Bimbingan / Masukan Dosen" && (
+                                <div className="flex justify-start items-start gap-1.5">
+                                  <div className="bg-white p-3.5 rounded-2xl rounded-tl-xs shadow-3xs max-w-[85%] border border-slate-200/50 text-xs">
+                                    <div className="flex justify-between items-center gap-4 mb-1 text-[8px] font-bold text-indigo-600 font-mono tracking-wider uppercase">
+                                      <span>Kendala Mahasiswa</span>
+                                      {msg.created_at && (
+                                        <span className="text-gray-400">
+                                          {new Date(msg.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <p className="font-semibold text-slate-800 leading-normal mb-1.5 select-text">
+                                      "{msg.pertanyaan}"
+                                    </p>
+                                    
+                                    {/* Reply label if unanswered */}
+                                    {msg.status === 'Menunggu' && !msg.jawaban && (
+                                      <div className="mt-1 flex items-center justify-between">
+                                        <span className="bg-amber-100 text-amber-800 font-bold text-[9px] px-2 py-0.5 rounded border border-amber-200">
+                                          Butuh Balasan
+                                        </span>
+                                        <button
+                                          onClick={() => {
+                                            setReplyId(msg.id || null);
+                                            setReplyText('');
+                                          }}
+                                          className="text-emerald-700 hover:text-emerald-900 font-extrabold text-[9px] flex items-center gap-0.5 cursor-pointer"
+                                        >
+                                          <Send className="w-2.5 h-2.5" /> Jawab Sekarang
+                                        </button>
+                                      </div>
                                     )}
                                   </div>
-                                  <p className="font-semibold text-slate-800 leading-normal mb-1.5 select-text">
-                                    "{msg.pertanyaan}"
-                                  </p>
-                                  
-                                  {/* Reply label if unanswered */}
-                                  {msg.status === 'Menunggu' && !msg.jawaban && (
-                                    <div className="mt-1 flex items-center justify-between">
-                                      <span className="bg-amber-100 text-amber-800 font-bold text-[9px] px-2 py-0.5 rounded border border-amber-200">
-                                        Butuh Balasan
-                                      </span>
-                                      <button
-                                        onClick={() => {
-                                          setReplyId(msg.id || null);
-                                          setReplyText('');
-                                        }}
-                                        className="text-emerald-700 hover:text-emerald-900 font-extrabold text-[9px] flex items-center gap-0.5 cursor-pointer"
-                                      >
-                                        <Send className="w-2.5 h-2.5" /> Jawab Sekarang
-                                      </button>
-                                    </div>
-                                  )}
                                 </div>
-                              </div>
+                              )}
 
                               {/* Right Bubble (Lecturer Response) */}
                               {msg.jawaban ? (
@@ -1125,53 +1172,6 @@ export default function DosenTabs({
                                 </div>
                               ) : null}
 
-                              {/* Interactive reply editor inside thread */}
-                              {isReplyingThis && (
-                                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 shadow-xs max-w-lg mx-auto sm:ml-auto">
-                                  <form onSubmit={submitReply} className="space-y-3">
-                                    <div className="flex justify-between items-center text-[10px] uppercase font-bold text-emerald-800">
-                                      <span>Tulis Balasan / Solusi Bimbingan</span>
-                                      <button 
-                                        type="button" 
-                                        onClick={() => {
-                                          setReplyId(null);
-                                          setReplyText('');
-                                        }} 
-                                        className="text-rose-600 font-extrabold hover:underline"
-                                      >
-                                        Tutup
-                                      </button>
-                                    </div>
-                                    <textarea
-                                      rows={3}
-                                      required
-                                      placeholder="Ketikkan masukan ilmiah, bimbingan draf proposal, atau respon detail Anda di sini..."
-                                      value={replyText}
-                                      onChange={(e) => setReplyText(e.target.value)}
-                                      className="w-full text-xs border border-emerald-200 rounded-xl p-2.5 focus:outline-none focus:ring-1 focus:ring-emerald-500 bg-white leading-relaxed font-semibold text-slate-850"
-                                    />
-                                    <div className="flex justify-end gap-2 text-[10px]">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setReplyId(null);
-                                          setReplyText('');
-                                        }}
-                                        className="px-3 py-1.5 bg-gray-100 text-gray-500 font-bold rounded-lg hover:bg-gray-200 transition cursor-pointer"
-                                      >
-                                        Batal/Tutup
-                                      </button>
-                                      <button
-                                        type="submit"
-                                        className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition shadow-3xs flex items-center gap-1 cursor-pointer"
-                                      >
-                                        <Send className="w-3 h-3 text-white" /> Kirim Balasan
-                                      </button>
-                                    </div>
-                                  </form>
-                                </div>
-                              )}
-
                             </div>
                           );
                         })
@@ -1179,47 +1179,107 @@ export default function DosenTabs({
                     </div>
 
                     {/* Bottom quick chat reply field for active student (WhatsApp style shortcut) */}
-                    {activeChat && activeChat.pendingCount > 0 && !replyId && (
+                    {activeChat && (
                       <div className="p-3 bg-white border-t border-slate-200 shrink-0">
-                        <div className="bg-amber-50 rounded-xl p-2 border border-amber-200/70 text-[10px] text-amber-800 font-semibold mb-2 leading-normal flex justify-between items-center gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="shrink-0 font-black px-1.5 py-0.5 bg-amber-500 text-white rounded text-[8px]">AUTO-REPLY</span>
-                            <span>Akan langsung membalas pertanyaan lama mahasiswa: <strong className="font-extrabold">"{activeChat.messages.find(c => c.status === 'Menunggu')?.pertanyaan}"</strong></span>
+                        {replyId ? (() => {
+                          const replyingItem = activeChat.messages.find(c => c.id === replyId);
+                          const isEditMode = replyingItem?.jawaban ? true : false;
+                          return (
+                            <div className="bg-emerald-50 rounded-xl p-2 border border-emerald-250 text-[10px] text-emerald-800 font-semibold mb-2 leading-normal flex justify-between items-center gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="shrink-0 font-black px-1.5 py-0.5 bg-emerald-600 text-white rounded text-[8px] uppercase">
+                                  {isEditMode ? 'EDIT BALASAN' : 'MEMBALAS'}
+                                </span>
+                                <span className="truncate">
+                                  {isEditMode 
+                                    ? `Mengubah jawaban untuk kendala: "${replyingItem?.pertanyaan}"` 
+                                    : `Membalas kendala: "${replyingItem?.pertanyaan}"`
+                                  }
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyId(null);
+                                  setReplyText('');
+                                }}
+                                className="text-rose-600 font-extrabold hover:underline shrink-0 uppercase tracking-wider text-[8px] cursor-pointer flex items-center gap-0.5"
+                              >
+                                <X className="w-3 h-3" /> BATAL
+                              </button>
+                            </div>
+                          );
+                        })() : activeChat.pendingCount > 0 ? (
+                          <div className="bg-amber-50 rounded-xl p-2 border border-amber-200/70 text-[10px] text-amber-800 font-semibold mb-2 leading-normal flex justify-between items-center gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="shrink-0 font-black px-1.5 py-0.5 bg-amber-500 text-white rounded text-[8px]">AUTO-REPLY</span>
+                              <span>Akan langsung membalas pertanyaan lama mahasiswa: <strong className="font-extrabold">"{activeChat.messages.find(c => c.status === 'Menunggu')?.pertanyaan}"</strong></span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const pendingItem = activeChat.messages.find(c => c.status === 'Menunggu');
+                                if (pendingItem) {
+                                  setReplyId(pendingItem.id || null);
+                                  setReplyText('');
+                                }
+                              }}
+                              className="text-emerald-700 font-extrabold underline shrink-0 hover:text-emerald-950 uppercase tracking-wider text-[9px] cursor-pointer"
+                            >
+                              Fokus Membalas
+                            </button>
                           </div>
-                          <button
-                            onClick={() => {
-                              const pendingItem = activeChat.messages.find(c => c.status === 'Menunggu');
-                              if (pendingItem) {
-                                setReplyId(pendingItem.id || null);
-                                setReplyText('');
-                              }
-                            }}
-                            className="text-emerald-700 font-extrabold underline shrink-0 hover:text-emerald-950 uppercase tracking-wider text-[9px] cursor-pointer"
-                          >
-                            Buka Form Luas
-                          </button>
-                        </div>
+                        ) : (
+                          <div className="bg-teal-50 rounded-xl p-2 border border-teal-200/70 text-[10px] text-teal-800 font-semibold mb-2 leading-normal flex items-center gap-1.5">
+                            <span className="shrink-0 font-black px-1.5 py-0.5 bg-teal-600 text-white rounded text-[8px]">KONSULTASI AKTIF</span>
+                            <span>Kirim masukan atau catatan bimbingan proposal baru seputar draf/metodologi.</span>
+                          </div>
+                        )}
                         
                         <form
                           onSubmit={(e) => {
                             e.preventDefault();
-                            const pendingItem = activeChat.messages.find(c => c.status === 'Menunggu');
-                            if (!pendingItem || !replyText.trim()) return;
-                            
-                            onReplyConsultation(pendingItem.id || '', replyText)
-                              .then(() => {
-                                alert("Balasan konsultasi berhasil dikirim!");
-                                setReplyText('');
-                                setReplyId(null);
-                              })
-                              .catch(err => alert("Gagal mengirim: " + err.message));
+                            if (!replyText.trim()) return;
+
+                            if (replyId) {
+                              onReplyConsultation(replyId, replyText)
+                                .then(() => {
+                                  alert("Balasan berhasil disimpan/diperbarui!");
+                                  setReplyText('');
+                                  setReplyId(null);
+                                })
+                                .catch(err => alert("Gagal mengirim balasan: " + err.message));
+                            } else {
+                              const pendingItem = activeChat.messages.find(c => c.status === 'Menunggu');
+                              if (activeChat.pendingCount > 0 && pendingItem) {
+                                onReplyConsultation(pendingItem.id || '', replyText)
+                                  .then(() => {
+                                    alert("Balasan bimbingan terkirim!");
+                                    setReplyText('');
+                                    setReplyId(null);
+                                  })
+                                  .catch(err => alert("Gagal mengirim balasan: " + err.message));
+                              } else {
+                                if (onLecturerAddConsultation) {
+                                  onLecturerAddConsultation(activeChat.student.nim, replyText)
+                                    .then(() => {
+                                      alert("Pesan/masukan bimbingan berhasil terkirim!");
+                                      setReplyText('');
+                                      setReplyId(null);
+                                    })
+                                    .catch(err => alert("Gagal mengirim pesan: " + err.message));
+                                } else {
+                                  alert("Fitur inisiasi pesan belum didukung.");
+                                }
+                              }
+                            }
                           }}
                           className="flex gap-2"
                         >
                           <input
                             type="text"
                             required
-                            placeholder="Ketik balasan cepat ke mahasiswa..."
+                            placeholder="Ketik balasan atau catatan bimbingan ke mahasiswa..."
                             value={replyText}
                             onChange={(e) => setReplyText(e.target.value)}
                             className="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold text-slate-800"

@@ -40,6 +40,27 @@ const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
+// Memory storage fallback in case localStorage is blocked by sandboxed iframe security policies
+const memoryStorage: Record<string, string> = {};
+const safeStorage = {
+  getItem(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch (e) {
+      console.warn("Storage read blocked, using memory fallback", e);
+      return memoryStorage[key] || null;
+    }
+  },
+  setItem(key: string, value: string): void {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {
+      console.warn("Storage write blocked, using memory fallback", e);
+      memoryStorage[key] = value;
+    }
+  }
+};
+
 export default function App() {
   // Database Mode State: 'local' (LocalStorage sandbox) or 'supabase' (Live database)
   const [dbMode, setDbMode] = useState<'supabase' | 'local'>('local');
@@ -62,9 +83,9 @@ export default function App() {
   const seedLocalDB = () => {
     try {
       const getOrSet = (key: string, initialData: any) => {
-        const stored = localStorage.getItem(key);
+        const stored = safeStorage.getItem(key);
         if (!stored) {
-          localStorage.setItem(key, JSON.stringify(initialData));
+          safeStorage.setItem(key, JSON.stringify(initialData));
           return initialData;
         }
         return JSON.parse(stored);
@@ -107,6 +128,106 @@ export default function App() {
     }
     testSupabase();
   }, []);
+
+  // Set up background polling system for seamless real-time student-teacher synchronization
+  useEffect(() => {
+    if (dbMode !== 'supabase') return;
+    const intervalId = setInterval(async () => {
+      try {
+        // Quietly fetch updates in background to keep data automatically in sync
+        const [resMhs, resTug, resNil, resKon, resAnn] = await Promise.all([
+          supabase.from('mahasiswa').select('*'),
+          supabase.from('tugas').select('*').order('created_at', { ascending: false }),
+          supabase.from('nilai').select('*'),
+          supabase.from('konsultasi').select('*').order('created_at', { ascending: true }),
+          supabase.from('pengumuman').select('*').limit(1)
+        ]);
+
+        if (resMhs.data) setStudents(prev => JSON.stringify(prev) !== JSON.stringify(resMhs.data) ? resMhs.data : prev);
+        if (resTug.data) setSubmissions(prev => JSON.stringify(prev) !== JSON.stringify(resTug.data) ? resTug.data : prev);
+        if (resNil.data) setGrades(prev => JSON.stringify(prev) !== JSON.stringify(resNil.data) ? resNil.data : prev);
+        if (resKon.data) setConversations(prev => JSON.stringify(prev) !== JSON.stringify(resKon.data) ? resKon.data : prev);
+        if (resAnn.data && resAnn.data.length > 0) {
+          const ann = resAnn.data[0];
+          setAnnouncement(prev => JSON.stringify(prev) !== JSON.stringify(ann) ? ann : prev);
+        }
+      } catch (err) {
+        console.debug("Quiet background polling debug:", err);
+      }
+    }, 3000); // Sync every 3 seconds for extremely fast real-time update feel!
+
+    return () => clearInterval(intervalId);
+  }, [dbMode]);
+
+  // Local Sandbox cross-tab sync and storage event listener
+  useEffect(() => {
+    if (dbMode !== 'local') return;
+
+    const syncFromLocalStorage = () => {
+      try {
+        const storedCons = safeStorage.getItem('metopel_konsultasi');
+        if (storedCons) {
+          const parsed = JSON.parse(storedCons);
+          setConversations(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+
+        const storedMhs = safeStorage.getItem('metopel_mahasiswa');
+        if (storedMhs) {
+          const parsed = JSON.parse(storedMhs);
+          setStudents(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+
+        const storedTugas = safeStorage.getItem('metopel_tugas');
+        if (storedTugas) {
+          const parsed = JSON.parse(storedTugas);
+          setSubmissions(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+
+        const storedNilai = safeStorage.getItem('metopel_nilai');
+        if (storedNilai) {
+          const parsed = JSON.parse(storedNilai);
+          setGrades(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+
+        const storedMat = safeStorage.getItem('metopel_materi');
+        if (storedMat) {
+          const parsed = JSON.parse(storedMat);
+          setMaterials(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+
+        const storedSoal = safeStorage.getItem('metopel_soal');
+        if (storedSoal) {
+          const parsed = JSON.parse(storedSoal);
+          setSoal(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+
+        const storedAnn = safeStorage.getItem('metopel_pengumuman');
+        if (storedAnn) {
+          const parsed = JSON.parse(storedAnn);
+          setAnnouncement(prev => JSON.stringify(prev) !== JSON.stringify(parsed) ? parsed : prev);
+        }
+      } catch (err) {
+        console.warn("Offline sync error:", err);
+      }
+    };
+
+    // Run immediately on tab focus or visibility change to ensure latest data is loaded
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncFromLocalStorage();
+      }
+    };
+
+    const intervalId = setInterval(syncFromLocalStorage, 2000);
+    window.addEventListener('storage', syncFromLocalStorage);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('storage', syncFromLocalStorage);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [dbMode]);
 
   // Fetch full datasets from Live Supabase
   const fetchAllFromSupabase = async () => {
@@ -204,7 +325,7 @@ export default function App() {
       }
     } else {
       const updated = [...students, payload];
-      localStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
+      safeStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
       setStudents(updated);
       return true;
     }
@@ -227,7 +348,7 @@ export default function App() {
         const newMhs = { ...mhs, id: `mhs-${Date.now()}` };
         updated = [...students, newMhs];
       }
-      localStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
+      safeStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
       setStudents(updated);
     }
   };
@@ -238,7 +359,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = students.filter(s => s.id !== id);
-      localStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
+      safeStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
       setStudents(updated);
     }
   };
@@ -271,7 +392,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = [...students, ...newStudents];
-      localStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
+      safeStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
       setStudents(updated);
     }
   };
@@ -293,7 +414,7 @@ export default function App() {
         const newMat = { ...materi, id: `mat-${Date.now()}` };
         updated = [...materials, newMat];
       }
-      localStorage.setItem('metopel_materi', JSON.stringify(updated));
+      safeStorage.setItem('metopel_materi', JSON.stringify(updated));
       setMaterials(updated);
     }
   };
@@ -304,7 +425,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = materials.filter(m => m.id !== id);
-      localStorage.setItem('metopel_materi', JSON.stringify(updated));
+      safeStorage.setItem('metopel_materi', JSON.stringify(updated));
       setMaterials(updated);
     }
   };
@@ -326,7 +447,7 @@ export default function App() {
         const newSoal = { ...q, id: `soal-${Date.now()}` };
         updated = [...questions, newSoal];
       }
-      localStorage.setItem('metopel_soal', JSON.stringify(updated));
+      safeStorage.setItem('metopel_soal', JSON.stringify(updated));
       setSoal(updated);
     }
   };
@@ -337,7 +458,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = questions.filter(q => q.id !== id);
-      localStorage.setItem('metopel_soal', JSON.stringify(updated));
+      safeStorage.setItem('metopel_soal', JSON.stringify(updated));
       setSoal(updated);
     }
   };
@@ -370,7 +491,7 @@ export default function App() {
         const newNilai = { ...payload, id: `grade-${Date.now()}` };
         updated = [...grades, newNilai];
       }
-      localStorage.setItem('metopel_nilai', JSON.stringify(updated));
+      safeStorage.setItem('metopel_nilai', JSON.stringify(updated));
       setGrades(updated);
     }
   };
@@ -381,7 +502,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = grades.filter(g => g.id !== id);
-      localStorage.setItem('metopel_nilai', JSON.stringify(updated));
+      safeStorage.setItem('metopel_nilai', JSON.stringify(updated));
       setGrades(updated);
     }
   };
@@ -392,7 +513,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = submissions.map(t => t.id === tugasId ? { ...t, status } : t);
-      localStorage.setItem('metopel_tugas', JSON.stringify(updated));
+      safeStorage.setItem('metopel_tugas', JSON.stringify(updated));
       setSubmissions(updated);
     }
   };
@@ -404,7 +525,26 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = conversations.map(c => String(c.id) === String(id) ? { ...c, jawaban: response, status: 'Dijawab' as const } : c);
-      localStorage.setItem('metopel_konsultasi', JSON.stringify(updated));
+      safeStorage.setItem('metopel_konsultasi', JSON.stringify(updated));
+      setConversations(updated);
+    }
+  };
+
+  const handleLecturerAddConsultation = async (nim: string, text: string) => {
+    const payload: Konsultasi = {
+      nim,
+      pertanyaan: "Bimbingan / Masukan Dosen",
+      jawaban: text,
+      status: 'Dijawab'
+    };
+
+    if (dbMode === 'supabase') {
+      await supabase.from('konsultasi').insert([payload]);
+      await fetchAllFromSupabase();
+    } else {
+      const newCons = { ...payload, id: `cons-${Date.now()}` };
+      const updated = [...conversations, newCons];
+      safeStorage.setItem('metopel_konsultasi', JSON.stringify(updated));
       setConversations(updated);
     }
   };
@@ -423,7 +563,7 @@ export default function App() {
     } else {
       const newCons = { ...payload, id: `cons-${Date.now()}` };
       const updated = [...conversations, newCons];
-      localStorage.setItem('metopel_konsultasi', JSON.stringify(updated));
+      safeStorage.setItem('metopel_konsultasi', JSON.stringify(updated));
       setConversations(updated);
     }
   };
@@ -440,7 +580,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = { ...announcement, konten, is_active: isActive };
-      localStorage.setItem('metopel_pengumuman', JSON.stringify(updated));
+      safeStorage.setItem('metopel_pengumuman', JSON.stringify(updated));
       setAnnouncement(updated);
     }
   };
@@ -464,7 +604,7 @@ export default function App() {
     } else {
       const newTug = { ...payload, id: `tug-${Date.now()}` };
       const updated = [...submissions, newTug];
-      localStorage.setItem('metopel_tugas', JSON.stringify(updated));
+      safeStorage.setItem('metopel_tugas', JSON.stringify(updated));
       setSubmissions(updated);
     }
   };
@@ -487,7 +627,7 @@ export default function App() {
       await fetchAllFromSupabase();
     } else {
       const updated = submissions.map(t => t.id === tugasId ? { ...t, jawaban: answer, file_url: fileUrl, edit_count: newEditCount, status: 'Menunggu' as const } : t);
-      localStorage.setItem('metopel_tugas', JSON.stringify(updated));
+      safeStorage.setItem('metopel_tugas', JSON.stringify(updated));
       setSubmissions(updated);
     }
   };
@@ -506,7 +646,7 @@ export default function App() {
       if (data) setLoggedInUser(data);
     } else {
       const updated = students.map(s => s.id === id ? { ...s, ...updatePayload } : s);
-      localStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
+      safeStorage.setItem('metopel_mahasiswa', JSON.stringify(updated));
       setStudents(updated);
       const freshlyUpdated = updated.find(s => s.id === id);
       if (freshlyUpdated) setLoggedInUser(freshlyUpdated);
@@ -665,6 +805,7 @@ export default function App() {
                 onAddGrade={handleAddGrade}
                 onDeleteGrade={handleDeleteGrade}
                 onReplyConsultation={handleReplyConsultation}
+                onLecturerAddConsultation={handleLecturerAddConsultation}
                 onSaveAnnouncement={handleSaveAnnouncement}
                 onImportStudents={handleImportStudents}
                 dbMode={dbMode}
